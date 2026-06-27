@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎵 音高识别挑战</title>
+
+<!-- WeChat / Open Graph share card -->
+<meta property="og:title" content="🎵 音高识别挑战 — 你能听出多小的音高差？">
+<meta property="og:description" content="从八度到0.5音分，23关音高辨别挑战。答对晋级，答错出局，看看你能到第几关！">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<!-- og:image 部署后替换为你的绝对 HTTPS 图片地址 -->
+<!-- <meta property="og:image" content="https://your-site.com/og-image.png"> -->
+<meta name="twitter:card" content="summary">
+<meta name="description" content="音高辨别训练游戏，从八度到0.5音分，23关挑战等你来战！">
+<style>
+/* ===== Reset & Base ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0f0f1a;
+  --surface: #1a1a2e;
+  --surface-light: #22223a;
+  --text: #e0e0e0;
+  --text-dim: #8888aa;
+  --accent: #6c5ce7;
+  --accent-glow: #a29bfe;
+  --correct: #00cec9;
+  --wrong: #e17055;
+  --gold: #fdcb6e;
+  --radius: 14px;
+  --transition: 0.2s ease;
+}
+
+html, body {
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ===== Container ===== */
+.container {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ===== Header ===== */
+.header { text-align: center; }
+.header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.02em; }
+.header .subtitle { font-size: 0.78rem; color: var(--text-dim); margin-top: 4px; }
+
+/* ===== Level Badge ===== */
+.level-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+}
+.level-num {
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--accent-glow);
+}
+.level-cents {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+.level-sep {
+  width: 1px; height: 16px; background: var(--surface-light);
+}
+
+/* ===== Level Progress Dots ===== */
+.progress-dots {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+.progress-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--surface-light);
+  background: transparent;
+  transition: all 0.3s ease;
+}
+.progress-dot.correct {
+  border-color: var(--correct);
+  background: var(--correct);
+  box-shadow: 0 0 10px rgba(0,206,201,0.3);
+}
+.progress-dot.wrong {
+  border-color: var(--wrong);
+  background: var(--wrong);
+  box-shadow: 0 0 10px rgba(225,112,85,0.3);
+}
+.progress-dot.current {
+  border-color: var(--accent);
+  animation: dotPulse 0.8s ease-in-out infinite;
+}
+@keyframes dotPulse {
+  0%, 100% { box-shadow: 0 0 4px var(--accent-glow); }
+  50%      { box-shadow: 0 0 16px var(--accent-glow); }
+}
+
+/* ===== Stats Bar ===== */
+.stats {
+  display: flex;
+  justify-content: space-around;
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 12px 8px;
+  gap: 4px;
+}
+.stat { text-align: center; flex: 1; }
+.stat-value { font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
+.stat-label { font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+.stat.streak .stat-value { color: var(--gold); }
+.stat.best .stat-value   { color: var(--accent-glow); }
+.stat.accuracy .stat-value { color: var(--correct); }
+
+/* ===== Note Visualizer ===== */
+.note-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px 10px 18px;
+}
+.note-circle {
+  width: 68px; height: 68px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--surface-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  transition: transform var(--transition), border-color var(--transition),
+              box-shadow var(--transition), background var(--transition);
+  position: relative;
+}
+.note-circle .note-label {
+  font-size: 0.58rem; color: var(--text-dim);
+  position: absolute; bottom: -18px; white-space: nowrap;
+}
+.note-connector {
+  width: 56px; height: 2px; background: var(--surface-light);
+  border-radius: 1px;
+}
+
+/* Active/pulsing note */
+.note-circle.playing {
+  border-color: var(--accent);
+  box-shadow: 0 0 24px var(--accent-glow);
+  background: var(--surface-light);
+  animation: pulse 0.3s ease-in-out;
+}
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+/* Feedback highlights */
+.note-circle.correct-highlight { border-color: var(--correct); box-shadow: 0 0 20px var(--correct); }
+.note-circle.wrong-highlight   { border-color: var(--wrong);   box-shadow: 0 0 20px var(--wrong); }
+
+/* ===== Buttons ===== */
+.btn-row { display: flex; gap: 10px; justify-content: center; }
+.btn {
+  padding: 12px 24px; border: none; border-radius: var(--radius);
+  font-size: 0.95rem; font-weight: 600; cursor: pointer;
+  transition: all var(--transition); letter-spacing: 0.02em;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn:active { transform: scale(0.96); }
+
+.btn-play {
+  background: var(--accent); color: #fff; min-width: 130px;
+  box-shadow: 0 4px 16px rgba(108,92,231,0.3);
+}
+.btn-play:hover { background: #7d6ff0; box-shadow: 0 6px 24px rgba(108,92,231,0.45); }
+.btn-play:disabled { background: var(--surface-light); color: var(--text-dim); box-shadow: none; cursor: not-allowed; }
+
+.btn-replay {
+  background: var(--surface-light); color: var(--text); min-width: 80px;
+}
+.btn-replay:hover { background: #2d2d48; }
+.btn-replay:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.answer-btns { display: flex; gap: 12px; }
+.btn-answer {
+  flex: 1; padding: 18px 16px; font-size: 1.1rem;
+  border-radius: var(--radius); border: 2px solid var(--surface-light);
+  background: var(--surface); color: var(--text);
+  transition: all var(--transition);
+}
+.btn-answer:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-light); }
+.btn-answer:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-answer.higher:hover:not(:disabled) { border-color: var(--correct); }
+.btn-answer.lower:hover:not(:disabled) { border-color: var(--wrong); }
+
+/* ===== Feedback ===== */
+.feedback {
+  text-align: center; min-height: 44px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px;
+}
+.feedback-icon { font-size: 1.4rem; font-weight: 700; }
+.feedback-detail { font-size: 0.76rem; color: var(--text-dim); }
+.feedback.correct .feedback-icon { color: var(--correct); }
+.feedback.wrong .feedback-icon { color: var(--wrong); }
+
+/* Level advance toast */
+.level-advance {
+  color: var(--gold);
+  font-size: 0.85rem;
+  font-weight: 700;
+  animation: fadeInUp 0.4s ease;
+}
+@keyframes fadeInUp {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== Keyboard hints ===== */
+.kbd-hints {
+  display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
+}
+.kbd {
+  display: inline-block; background: var(--surface);
+  border: 1px solid var(--surface-light); border-radius: 5px;
+  padding: 2px 8px; font-size: 0.68rem; color: var(--text-dim);
+  font-family: inherit;
+}
+
+/* ===== Game Over Overlay ===== */
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100;
+  animation: overlayIn 0.35s ease;
+  padding: 20px;
+}
+@keyframes overlayIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+.overlay-card {
+  background: var(--surface);
+  border: 1px solid var(--surface-light);
+  border-radius: 20px;
+  padding: 32px 24px;
+  text-align: center;
+  max-width: 380px; width: 100%;
+  animation: cardPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  display: flex; flex-direction: column; gap: 16px;
+}
+@keyframes cardPop {
+  0% { opacity: 0; transform: scale(0.8); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.overlay-achievement {
+  font-size: 3rem;
+  line-height: 1;
+}
+.overlay-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+.overlay-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.overlay-stat {
+  background: var(--surface-light);
+  border-radius: 10px;
+  padding: 10px;
+}
+.overlay-stat .os-value {
+  font-size: 1.2rem; font-weight: 700;
+}
+.overlay-stat .os-label {
+  font-size: 0.68rem; color: var(--text-dim);
+}
+.overlay-stat.highlight .os-value { color: var(--gold); }
+
+.btn-restart {
+  background: var(--accent); color: #fff;
+  padding: 14px 32px; border: none; border-radius: var(--radius);
+  font-size: 1rem; font-weight: 600; cursor: pointer;
+  box-shadow: 0 4px 16px rgba(108,92,231,0.3);
+  transition: all var(--transition);
+}
+.btn-restart:hover { background: #7d6ff0; box-shadow: 0 6px 24px rgba(108,92,231,0.45); }
+.btn-restart:active { transform: scale(0.96); }
+
+/* ===== Responsive ===== */
+@media (max-width: 380px) {
+  .container { padding: 14px 10px; gap: 14px; }
+  .header h1 { font-size: 1.25rem; }
+  .note-circle { width: 54px; height: 54px; font-size: 1.05rem; }
+  .note-connector { width: 36px; }
+  .note-area { gap: 12px; padding: 16px 4px; }
+  .btn-answer { padding: 14px 10px; font-size: 0.95rem; }
+  .stats { padding: 10px 4px; }
+  .stat-value { font-size: 1rem; }
+  .overlay-card { padding: 24px 16px; gap: 12px; }
+  .overlay-stats { gap: 6px; }
+}
+</style>
+</head>
+<body>
+
+<div class="container" id="mainUI">
+  <!-- Header -->
+  <div class="header">
+    <h1>🎵 音高识别挑战</h1>
+    <p class="subtitle">判断第二个音比第一个高还是低</p>
+  </div>
+
+  <!-- Level Badge -->
+  <div class="level-badge">
+    <span class="level-num" id="levelNum">第 1 关</span>
+    <span class="level-sep"></span>
+    <span class="level-cents" id="levelCents">1200 音分</span>
+  </div>
+
+  <!-- Progress Dots -->
+  <div class="progress-dots" id="progressDots">
+    <div class="progress-dot current"></div>
+    <div class="progress-dot"></div>
+    <div class="progress-dot"></div>
+    <div class="progress-dot"></div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-value" id="score">0</div>
+      <div class="stat-label">得分</div>
+    </div>
+    <div class="stat streak">
+      <div class="stat-value" id="streak">0</div>
+      <div class="stat-label">连击 🔥</div>
+    </div>
+    <div class="stat best">
+      <div class="stat-value" id="bestStreak">0</div>
+      <div class="stat-label">最佳</div>
+    </div>
+    <div class="stat accuracy">
+      <div class="stat-value" id="accuracy">--</div>
+      <div class="stat-label">正确率</div>
+    </div>
+  </div>
+
+  <!-- Note Visualizer -->
+  <div class="note-area">
+    <div class="note-circle note-1" id="noteCircle1">
+      <span id="noteFreq1">?</span>
+      <span class="note-label">第一音</span>
+    </div>
+    <div class="note-connector"></div>
+    <div class="note-circle note-2" id="noteCircle2">
+      <span id="noteFreq2">?</span>
+      <span class="note-label">第二音</span>
+    </div>
+  </div>
+
+  <!-- Play Controls -->
+  <div class="btn-row">
+    <button class="btn btn-play" id="btnPlay" title="空格键">▶ 播放</button>
+    <button class="btn btn-replay" id="btnReplay" disabled title="空格键">🔄 重播</button>
+  </div>
+
+  <!-- Answer Buttons -->
+  <div class="answer-btns">
+    <button class="btn btn-answer higher" id="btnHigher" disabled title="↑ 方向键">▲ 更高</button>
+    <button class="btn btn-answer lower" id="btnLower" disabled title="↓ 方向键">▼ 更低</button>
+  </div>
+
+  <!-- Feedback -->
+  <div class="feedback" id="feedback"></div>
+
+  <!-- Keyboard Hints -->
+  <div class="kbd-hints">
+    <span class="kbd">Space</span> 播放
+    <span class="kbd">↑</span> 更高
+    <span class="kbd">↓</span> 更低
+  </div>
+</div>
+
+<!-- Game Over Overlay (hidden by default) -->
+<div class="overlay" id="gameOverlay" style="display:none;">
+  <div class="overlay-card">
+    <div class="overlay-achievement" id="ovEmoji">🎵</div>
+    <div class="overlay-title" id="ovTitle">音感新手</div>
+    <div class="overlay-stats">
+      <div class="overlay-stat highlight">
+        <div class="os-value" id="ovLevel">第 1 关</div>
+        <div class="os-label">最终关卡</div>
+      </div>
+      <div class="overlay-stat">
+        <div class="os-value" id="ovCents">1200 音分</div>
+        <div class="os-label">最终难度</div>
+      </div>
+      <div class="overlay-stat">
+        <div class="os-value" id="ovScore">0</div>
+        <div class="os-label">总得分</div>
+      </div>
+      <div class="overlay-stat">
+        <div class="os-value" id="ovAccuracy">--</div>
+        <div class="os-label">正确率</div>
+      </div>
+    </div>
+    <button class="btn-restart" id="btnRestart">🔄 再来一局</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  ToneGenerator — Web Audio API sine wave player (unchanged)
+// ============================================================
+class ToneGenerator {
+  constructor() {
+    this.ctx = null;
+  }
+  _ensureContext() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+    return this.ctx;
+  }
+  playTone(freq, duration, startTime) {
+    const ctx = this._ensureContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, startTime);
+    const fadeIn = 0.008;
+    const fadeOut = 0.012;
+    gain.gain.setValueAtTime(0, startTime);
+    gain.gain.linearRampToValueAtTime(0.45, startTime + fadeIn);
+    gain.gain.setValueAtTime(0.45, startTime + duration - fadeOut);
+    gain.gain.linearRampToValueAtTime(0, startTime + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(startTime);
+    osc.stop(startTime + duration);
+    return { osc, gain };
+  }
+}
+
+// ============================================================
+//  PitchGame — level-based game logic
+// ============================================================
+class PitchGame {
+  // Pre-computed difficulty levels (cents): each = previous × 0.7, min 0.5
+  static LEVELS = [1200, 840, 588, 412, 288, 202, 141, 99, 69, 48, 34, 24, 17, 12, 8, 6, 4, 3, 2, 1.4, 1, 0.7, 0.5];
+
+  // Achievement tiers: [maxLevelIndex, emoji, title]
+  static ACHIEVEMENTS = [
+    [1,  '🎵', '音感新手'],
+    [4,  '🎶', '音感学徒'],
+    [7,  '🎼', '音感达人'],
+    [10, '🎻', '锐利之耳'],
+    [13, '🎯', '音感猎人'],
+    [16, '🏆', '音感大师'],
+    [19, '💎', '传奇之耳'],
+    [99, '👑', '黄金之耳'],
+  ];
+
+  constructor() {
+    this.audio = new ToneGenerator();
+
+    // State: 'idle' | 'playing' | 'waiting_answer'
+    this.state = 'idle';
+
+    // Level system
+    this.currentLevel = 0;        // index into LEVELS
+    this.levelCorrect = 0;
+    this.levelWrong = 0;
+    this.isGameOver = false;
+
+    // Current round
+    this.baseFreq = null;
+    this.targetFreq = null;
+    this.isHigher = null;
+
+    // Cumulative stats
+    this.totalScore = 0;
+    this.totalRounds = 0;
+    this.totalCorrect = 0;
+    this.totalWrong = 0;
+    this.bestStreak = 0;
+    this.currentStreak = 0;
+
+    // Callbacks
+    this.onStateChange = null;
+    this.onNotePlaying = null;
+    this.onStatsUpdate = null;
+  }
+
+  get levelNumber() { return this.currentLevel + 1; }
+  get currentCents() { return PitchGame.LEVELS[this.currentLevel]; }
+  get maxLevel() { return PitchGame.LEVELS.length; }
+
+  /** Generate a new round. */
+  generateRound() {
+    const cents = this.currentCents;
+    this.baseFreq = 262 + Math.random() * 232;
+    const direction = Math.random() < 0.5 ? 1 : -1;
+    this.isHigher = direction === 1;
+    const ratio = Math.pow(2, (direction * cents) / 1200);
+    this.targetFreq = Math.max(20, Math.min(8000, this.baseFreq * ratio));
+    return {
+      baseFreq: this.baseFreq,
+      targetFreq: this.targetFreq,
+      isHigher: this.isHigher,
+      cents,
+    };
+  }
+
+  /** Play the current round's tones. */
+  async playRound() {
+    if (this.state === 'playing') return;
+    if (!this.baseFreq) this.generateRound();
+
+    this.state = 'playing';
+    this._notifyState();
+    if (this.onNotePlaying) this.onNotePlaying(1);
+
+    const ctx = this.audio._ensureContext();
+    const toneDuration = 0.6;
+    const gap = 0.35;
+    const now = ctx.currentTime;
+
+    this.audio.playTone(this.baseFreq, toneDuration, now);
+
+    const note2DelayMs = (toneDuration + gap) * 1000;
+    setTimeout(() => {
+      if (this.onNotePlaying) this.onNotePlaying(2);
+    }, note2DelayMs);
+
+    const note2Start = now + toneDuration + gap;
+    this.audio.playTone(this.targetFreq, toneDuration, note2Start);
+
+    const totalMs = (toneDuration * 2 + gap) * 1000 + 50;
+    await new Promise(r => setTimeout(r, totalMs));
+
+    this.state = 'waiting_answer';
+    this._notifyState();
+  }
+
+  /** Submit answer. Returns result including level outcome. */
+  submitAnswer(guessHigher) {
+    if (this.state !== 'waiting_answer') return null;
+
+    // Save round data before nulling
+    const savedBaseFreq = this.baseFreq;
+    const savedTargetFreq = this.targetFreq;
+    const savedIsHigher = this.isHigher;
+
+    const correct = (guessHigher === this.isHigher);
+    this.totalRounds++;
+
+    if (correct) {
+      this.totalCorrect++;
+      this.totalScore++;
+      this.currentStreak++;
+      if (this.currentStreak > this.bestStreak) this.bestStreak = this.currentStreak;
+      this.levelCorrect++;
+    } else {
+      this.totalWrong++;
+      this.currentStreak = 0;
+      this.levelWrong++;
+    }
+
+    // Determine level outcome
+    let levelResult = null; // null | 'advance' | 'game_over' | 'beat_all'
+    if (this.levelCorrect >= 2 && this.currentLevel + 1 >= this.maxLevel) {
+      levelResult = 'beat_all';
+    } else if (this.levelCorrect >= 2) {
+      levelResult = 'advance';
+    } else if (this.levelWrong >= 2) {
+      levelResult = 'game_over';
+      this.isGameOver = true;
+    }
+
+    const result = {
+      correct,
+      baseFreq: savedBaseFreq,
+      targetFreq: savedTargetFreq,
+      isHigher: savedIsHigher,
+      levelResult,
+      levelCorrect: this.levelCorrect,
+      levelWrong: this.levelWrong,
+      currentLevel: this.currentLevel,
+      currentCents: this.currentCents,
+    };
+
+    // Reset for next round
+    this.baseFreq = null;
+    this.state = 'idle';
+    this._notifyState();
+
+    if (this.onStatsUpdate) this.onStatsUpdate(this.getStats());
+    return result;
+  }
+
+  /** Advance to next level, reset counters. */
+  advanceLevel() {
+    this.currentLevel++;
+    this.levelCorrect = 0;
+    this.levelWrong = 0;
+  }
+
+  /** Get achievement for current/max level. */
+  static getAchievement(levelIndex) {
+    for (const [maxLvl, emoji, title] of PitchGame.ACHIEVEMENTS) {
+      if (levelIndex <= maxLvl) return { emoji, title };
+    }
+    return { emoji: '👑', title: '黄金之耳' };
+  }
+
+  /** Reset entire game. */
+  reset() {
+    this.state = 'idle';
+    this.currentLevel = 0;
+    this.levelCorrect = 0;
+    this.levelWrong = 0;
+    this.isGameOver = false;
+    this.baseFreq = null;
+    this.targetFreq = null;
+    this.isHigher = null;
+    this.totalScore = 0;
+    this.totalRounds = 0;
+    this.totalCorrect = 0;
+    this.totalWrong = 0;
+    this.bestStreak = 0;
+    this.currentStreak = 0;
+  }
+
+  getStats() {
+    return {
+      score: this.totalScore,
+      streak: this.currentStreak,
+      bestStreak: this.bestStreak,
+      totalRounds: this.totalRounds,
+      totalCorrect: this.totalCorrect,
+      accuracy: this.totalRounds > 0
+        ? Math.round((this.totalCorrect / this.totalRounds) * 100)
+        : null,
+      currentLevel: this.currentLevel,
+      currentCents: this.currentCents,
+      levelCorrect: this.levelCorrect,
+      levelWrong: this.levelWrong,
+    };
+  }
+
+  _notifyState() {
+    if (this.onStateChange) this.onStateChange(this.state);
+  }
+}
+
+// ============================================================
+//  UI Controller
+// ============================================================
+(function () {
+  const game = new PitchGame();
+
+  // DOM
+  const els = {
+    mainUI:      document.getElementById('mainUI'),
+    gameOverlay: document.getElementById('gameOverlay'),
+    levelNum:    document.getElementById('levelNum'),
+    levelCents:  document.getElementById('levelCents'),
+    progressDots:document.getElementById('progressDots'),
+    score:       document.getElementById('score'),
+    streak:      document.getElementById('streak'),
+    bestStreak:  document.getElementById('bestStreak'),
+    accuracy:    document.getElementById('accuracy'),
+    noteCircle1: document.getElementById('noteCircle1'),
+    noteCircle2: document.getElementById('noteCircle2'),
+    noteFreq1:   document.getElementById('noteFreq1'),
+    noteFreq2:   document.getElementById('noteFreq2'),
+    btnPlay:     document.getElementById('btnPlay'),
+    btnReplay:   document.getElementById('btnReplay'),
+    btnHigher:   document.getElementById('btnHigher'),
+    btnLower:    document.getElementById('btnLower'),
+    feedback:    document.getElementById('feedback'),
+    ovEmoji:     document.getElementById('ovEmoji'),
+    ovTitle:     document.getElementById('ovTitle'),
+    ovLevel:     document.getElementById('ovLevel'),
+    ovCents:     document.getElementById('ovCents'),
+    ovScore:     document.getElementById('ovScore'),
+    ovAccuracy:  document.getElementById('ovAccuracy'),
+    btnRestart:  document.getElementById('btnRestart'),
+  };
+
+  let currentRound = null;
+  let highlightTimeout = null;
+
+  // ---- Helpers ----
+  function fmtCents(c) {
+    if (c >= 1) return Math.round(c) + ' 音分';
+    return (Math.round(c * 10) / 10) + ' 音分';
+  }
+  function fmtFreq(f) {
+    if (f >= 1000) return (f / 1000).toFixed(2) + ' kHz';
+    return f.toFixed(0) + ' Hz';
+  }
+
+  function updateStats() {
+    const s = game.getStats();
+    els.score.textContent = s.score;
+    els.streak.textContent = s.streak;
+    if (s.streak >= 5) {
+      els.streak.style.animation = 'none';
+      els.streak.offsetHeight; // reflow
+      els.streak.style.animation = 'firePulse 0.4s ease-in-out';
+    }
+    els.bestStreak.textContent = s.bestStreak;
+    els.accuracy.textContent = s.accuracy !== null ? s.accuracy + '%' : '--';
+    els.levelNum.textContent = '第 ' + (s.currentLevel + 1) + ' 关';
+    els.levelCents.textContent = fmtCents(s.currentCents);
+  }
+
+  function updateProgressDots() {
+    const dots = els.progressDots.querySelectorAll('.progress-dot');
+    dots.forEach((dot, i) => {
+      dot.className = 'progress-dot';
+      if (i < game.levelCorrect) {
+        dot.classList.add('correct');
+      } else if (i < game.levelCorrect + game.levelWrong) {
+        dot.classList.add('wrong');
+      } else if (i === game.levelCorrect + game.levelWrong) {
+        dot.classList.add('current');
+      }
+    });
+  }
+
+  function resetProgressDots() {
+    const dots = els.progressDots.querySelectorAll('.progress-dot');
+    dots.forEach((dot, i) => {
+      dot.className = 'progress-dot';
+      if (i === 0) dot.classList.add('current');
+    });
+  }
+
+  function updateUIForState(state) {
+    switch (state) {
+      case 'idle':
+        els.btnPlay.disabled = false;
+        els.btnPlay.textContent = '▶ 播放';
+        els.btnReplay.disabled = true;
+        els.btnHigher.disabled = true;
+        els.btnLower.disabled = true;
+        clearNoteHighlights();
+        currentRound = null;
+        break;
+      case 'playing':
+        els.btnPlay.disabled = true;
+        els.btnPlay.textContent = '⏳ 播放中...';
+        els.btnReplay.disabled = true;
+        els.btnHigher.disabled = true;
+        els.btnLower.disabled = true;
+        els.feedback.innerHTML = '';
+        clearNoteHighlights();
+        break;
+      case 'waiting_answer':
+        els.btnPlay.disabled = true;
+        els.btnPlay.textContent = '▶ 播放';
+        els.btnReplay.disabled = false;
+        els.btnHigher.disabled = false;
+        els.btnLower.disabled = false;
+        break;
+    }
+  }
+
+  function highlightNote(index) {
+    const el = index === 1 ? els.noteCircle1 : els.noteCircle2;
+    el.classList.add('playing');
+    if (highlightTimeout) clearTimeout(highlightTimeout);
+    highlightTimeout = setTimeout(() => el.classList.remove('playing'), 600);
+  }
+
+  function clearNoteHighlights() {
+    els.noteCircle1.classList.remove('playing', 'correct-highlight', 'wrong-highlight');
+    els.noteCircle2.classList.remove('playing', 'correct-highlight', 'wrong-highlight');
+  }
+
+  // ---- Game Over Overlay ----
+  function showGameOver() {
+    const s = game.getStats();
+    const ach = PitchGame.getAchievement(s.currentLevel);
+
+    els.ovEmoji.textContent = ach.emoji;
+    els.ovTitle.textContent = ach.title;
+    els.ovLevel.textContent = '第 ' + (s.currentLevel + 1) + ' 关';
+    els.ovCents.textContent = fmtCents(s.currentCents);
+    els.ovScore.textContent = s.score;
+    els.ovAccuracy.textContent = s.accuracy !== null ? s.accuracy + '%' : '--';
+
+    els.gameOverlay.style.display = 'flex';
+  }
+
+  function hideGameOver() {
+    els.gameOverlay.style.display = 'none';
+  }
+
+  // ---- Level Advance ----
+  function doLevelAdvance() {
+    game.advanceLevel();
+    updateStats();
+    resetProgressDots();
+    // Brief toast
+    els.feedback.innerHTML = `
+      <div class="level-advance">🎉 晋级第 ${game.levelNumber} 关！难度 ${fmtCents(game.currentCents)}</div>
+    `;
+  }
+
+  // ---- Event Handlers ----
+  async function handlePlay() {
+    if (game.state !== 'idle' || game.isGameOver) return;
+
+    currentRound = game.generateRound();
+    els.noteFreq1.textContent = fmtFreq(currentRound.baseFreq);
+    els.noteFreq2.textContent = '?';
+    els.feedback.innerHTML = '';
+    clearNoteHighlights();
+
+    updateStats();
+    await game.playRound();
+  }
+
+  async function handleReplay() {
+    if (game.state !== 'waiting_answer') return;
+
+    const savedBase = game.baseFreq || currentRound?.baseFreq;
+    const savedTarget = game.targetFreq || currentRound?.targetFreq;
+    if (!savedBase || !savedTarget) return;
+
+    game.state = 'playing';
+    updateUIForState('playing');
+    clearNoteHighlights();
+    els.noteFreq2.textContent = '?';
+
+    const toneDuration = 0.6;
+    const gap = 0.35;
+    const ctx = game.audio._ensureContext();
+    const now = ctx.currentTime;
+
+    game.audio.playTone(savedBase, toneDuration, now);
+    const note2Start = now + toneDuration + gap;
+    setTimeout(() => highlightNote(2), (toneDuration + gap) * 1000);
+    highlightNote(1);
+    game.audio.playTone(savedTarget, toneDuration, note2Start);
+
+    const totalMs = (toneDuration * 2 + gap) * 1000 + 50;
+    await new Promise(r => setTimeout(r, totalMs));
+
+    game.state = 'waiting_answer';
+    updateUIForState('waiting_answer');
+    els.noteFreq2.textContent = '?';
+  }
+
+  function handleAnswer(guessHigher) {
+    if (game.state !== 'waiting_answer') return;
+
+    const result = game.submitAnswer(guessHigher);
+    if (!result) return;
+
+    // Reveal second frequency
+    els.noteFreq2.textContent = fmtFreq(result.targetFreq);
+
+    // Show round feedback
+    const actualCents = Math.abs(1200 * Math.log2(result.targetFreq / result.baseFreq));
+    const directionText = result.isHigher ? '高' : '低';
+
+    if (result.correct) {
+      els.feedback.className = 'feedback correct';
+      els.feedback.innerHTML = `
+        <div class="feedback-icon">✅ 正确!</div>
+        <div class="feedback-detail">第2音比第1音${directionText} ${fmtCents(actualCents)}</div>
+      `;
+      els.noteCircle1.classList.add('correct-highlight');
+      els.noteCircle2.classList.add('correct-highlight');
+    } else {
+      els.feedback.className = 'feedback wrong';
+      els.feedback.innerHTML = `
+        <div class="feedback-icon">❌ 错误</div>
+        <div class="feedback-detail">第2音比第1音${directionText} ${fmtCents(actualCents)}，你判断反了</div>
+      `;
+      els.noteCircle1.classList.add('wrong-highlight');
+      els.noteCircle2.classList.add('wrong-highlight');
+    }
+
+    // Update progress dots
+    updateProgressDots();
+    updateStats();
+    updateUIForState('idle');
+
+    // Handle level outcome (delayed so user can read feedback)
+    if (result.levelResult === 'advance') {
+      setTimeout(() => doLevelAdvance(), 900);
+    } else if (result.levelResult === 'game_over') {
+      setTimeout(() => showGameOver(), 1100);
+    } else if (result.levelResult === 'beat_all') {
+      // Beat all levels!
+      game.isGameOver = true;
+      setTimeout(() => showGameOver(), 1100);
+    }
+  }
+
+  function handleRestart() {
+    hideGameOver();
+    game.reset();
+    resetProgressDots();
+    updateStats();
+    updateUIForState('idle');
+    els.noteFreq1.textContent = '?';
+    els.noteFreq2.textContent = '?';
+    els.feedback.innerHTML = `
+      <div style="color: var(--text-dim); font-size: 0.85rem;">
+        👆 点击播放开始新一局
+      </div>
+    `;
+    clearNoteHighlights();
+  }
+
+  // ---- Keyboard ----
+  function onKeyDown(e) {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    switch (e.code) {
+      case 'Space':
+        e.preventDefault();
+        if (game.state === 'idle') handlePlay();
+        else if (game.state === 'waiting_answer') handleReplay();
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        if (game.state === 'waiting_answer') handleAnswer(true);
+        break;
+      case 'ArrowDown':
+        e.preventDefault();
+        if (game.state === 'waiting_answer') handleAnswer(false);
+        break;
+    }
+  }
+
+  // ---- Wire Up ----
+  game.onStateChange = updateUIForState;
+  game.onNotePlaying = highlightNote;
+  game.onStatsUpdate = () => updateStats();
+
+  els.btnPlay.addEventListener('click', handlePlay);
+  els.btnReplay.addEventListener('click', handleReplay);
+  els.btnHigher.addEventListener('click', () => handleAnswer(true));
+  els.btnLower.addEventListener('click', () => handleAnswer(false));
+  els.btnRestart.addEventListener('click', handleRestart);
+
+  // Close overlay on Escape
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && els.gameOverlay.style.display === 'flex') {
+      handleRestart();
+    }
+  });
+
+  document.addEventListener('keydown', onKeyDown);
+
+  // ---- Init ----
+  updateStats();
+  updateUIForState('idle');
+  resetProgressDots();
+  els.feedback.innerHTML = `
+    <div style="color: var(--text-dim); font-size: 0.85rem;">
+      👆 答对2题晋级 | 答错2题出局
+    </div>
+  `;
+
+  console.log('🎵 音高识别挑战 v2 已就绪');
+  console.log('   关卡制 | 对2晋级 错2出局');
+  console.log('   空格 = 播放/重播 | ↑ = 更高 | ↓ = 更低');
+})();
+</script>
+</body>
+</html>
